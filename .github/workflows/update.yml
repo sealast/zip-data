@@ -1,0 +1,76 @@
+name: 郵便番号データの更新
+
+# 日本郵便の郵便番号データ（毎月末に更新）を取り込み直して、https://zip.sealast.jp/ に公開する。
+# 確かめに落ちたとき（件数が少ない、前回より大きく減った、形が変わった）は公開せず、前のデータのまま配り続ける。
+on:
+  schedule:
+    # 毎月 2 日の 5:17（日本時間）。失敗に備えて 3 日にも同じ時刻に動かす（データが同じなら何も変わらない）
+    - cron: "17 20 1 * *"
+    - cron: "17 20 2 * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "build.php"
+      - "zip-builder.php"
+      - "site/**"
+      - ".github/workflows/update.yml"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: PHP の版
+        run: php -v | head -1
+
+      - name: データを作る（確かめに落ちたら、ここで止まる）
+        run: php build.php
+
+      - name: 変わったデータをコミットする
+        run: |
+          # 何も変わっていなくても、いつ確かめたかを残す（月に 1 回はコミットが入るので、予定の実行が止められない）
+          date -u +'{"checked_at":"%Y-%m-%dT%H:%M:%SZ"}' > last-check.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site last-check.json
+          # 中身が同じで作成日時だけ変わったときは、作成日時を元に戻す
+          if git diff --cached --quiet -- site/v1 ':(exclude)site/v1/meta.json'; then
+            git reset -q -- site/v1/meta.json && git checkout -- site/v1/meta.json 2>/dev/null || true
+            MSG="郵便番号データ: 変更なし（確かめた記録だけ）"
+          else
+            MSG="郵便番号データを更新（$(git diff --cached --name-only -- site/v1 | wc -l) ファイル）"
+          fi
+          git commit -q -m "$MSG"
+          git push -q
+          echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
+          cat site/v1/meta.json >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+      - name: 公開されたデータを確かめる
+        run: |
+          # 公開先（独自ドメインを設定したあとは https://zip.sealast.jp/）
+          BASE="${{ steps.deploy.outputs.page_url }}"
+          sleep 20
+          curl -fsSL --retry 3 --retry-delay 10 "${BASE}v1/meta.json" | head -8
+          curl -fsSL --retry 3 --retry-delay 10 "${BASE}v1/371.json" | grep -q '"3710022"'

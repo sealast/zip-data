@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>郵便番号データ</title>
+    <style>
+      body {
+        max-width: 40em;
+        padding: 2em 1em;
+        margin: 0 auto;
+        font-family: "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif;
+        line-height: 1.8;
+        color: #222;
+      }
+      code {
+        padding: 0.1em 0.4em;
+        background: #f3f4f6;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>郵便番号データ</h1>
+    <p>
+      郵便番号から住所を引くためのデータです。フォームの住所の自動入力に使っています。元のデータは、日本郵便が公開している郵便番号データです。
+    </p>
+    <ul>
+      <li>データ: <code>/v1/&lt;郵便番号の先頭 3 桁&gt;.json</code>（例: <a href="/v1/371.json">/v1/371.json</a>）</li>
+      <li>いつのデータか: <a href="/v1/meta.json">/v1/meta.json</a></li>
+    </ul>
+    <p>毎月はじめに更新しています。</p>
+  </body>
+</html>
